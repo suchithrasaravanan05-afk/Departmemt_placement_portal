@@ -222,9 +222,51 @@ function getTechnebizLogoAsset() {
   }
   try {
     const fs = require('fs'), path = require('path');
-    const buf = fs.readFileSync(path.join(__dirname, 'certificate_logo/rit_technebiz_logo.png'));
-    return 'data:image/png;base64,' + buf.toString('base64');
-  } catch(e) { return null; }
+    const candidates = [
+      path.join(__dirname, 'certificate_logo/rit_technebiz_logo.png'),
+      path.join(__dirname, '..', 'frontend', 'certificate_logo/rit_technebiz_logo.png'),
+      path.join(process.cwd(), 'frontend', 'certificate_logo/rit_technebiz_logo.png'),
+      path.join(process.cwd(), 'certificate_logo/rit_technebiz_logo.png')
+    ];
+    for (const cand of candidates) {
+      if (fs.existsSync(cand)) {
+        const buf = fs.readFileSync(cand);
+        return 'data:image/png;base64,' + buf.toString('base64');
+      }
+    }
+  } catch(e) {}
+  return null;
+}
+
+function isEventOneCertificate(certData = {}) {
+  if (!certData || typeof certData !== 'object') return false;
+  if (certData.event_number !== undefined && certData.event_number !== null && String(certData.event_number).trim() !== '') {
+    return String(certData.event_number).trim().padStart(2, '0').slice(-2) === '01';
+  }
+  const progId = String(certData.programme_id || '').toLowerCase();
+  if (progId === 'prog_01_sttp_blockchain') return true;
+  if (progId === 'prog_02_fdp_superintelligent' || progId.startsWith('prog_02')) return false;
+
+  const certNum = String(certData.certificate_number || certData.certificate_id || '').trim().toUpperCase();
+  const idMatch = certNum.match(/^RITCB\s*(\d{2})\b/);
+  if (idMatch) {
+    return idMatch[1] === '01';
+  }
+
+  const idPrefix = String(certData.id_prefix || '').trim().toUpperCase();
+  const prefixMatch = idPrefix.match(/^RITCB\s*(\d{2})\b/);
+  if (prefixMatch) {
+    return prefixMatch[1] === '01';
+  }
+
+  const evName = String(certData.event_name || certData.programme_topic || '').toLowerCase();
+  if (evName.includes('superintelligent') || evName.includes('faculty development') || evName.includes('fdp')) {
+    return false;
+  }
+  if (evName.includes('emerging blockchain')) {
+    return true;
+  }
+  return false;
 }
 
 function getSignatoryAsset(keyOrObj) {
@@ -375,6 +417,7 @@ async function drawRitCertificate(canvas, certData = {}, options = {}) {
   const height = canvas.height || 1448;
   canvas.width = width;
   canvas.height = height;
+  const isEvent1 = isEventOneCertificate(certData);
 
   // 1. High-Fidelity Official Background Asset
   const bgImgSrc = certData.background || getBackgroundAsset();
@@ -395,18 +438,33 @@ async function drawRitCertificate(canvas, certData = {}, options = {}) {
     ctx.drawImage(ritLogoImg, Math.round(width * 0.061), Math.round(height * 0.067), logoW, logoH);
   }
 
-  // ISTE Logo at Upper Right (replacing Technebiz, maintaining proper aspect ratio)
-  const isteSrc = (typeof getIsteLogoAsset === 'function') ? getIsteLogoAsset() : getTechnebizLogoAsset();
-  if (isteSrc) {
-    try {
-      const isteImg = await ritLoadImage(isteSrc);
-      const isteH = Math.round(height * 0.088);
-      const aspect = (isteImg && isteImg.naturalWidth && isteImg.naturalHeight) ? (isteImg.naturalWidth / isteImg.naturalHeight) : (415 / 410);
-      const isteW = Math.round(isteH * aspect);
-      const isteX = width - Math.round(width * 0.061) - isteW;
-      ctx.drawImage(isteImg, isteX, Math.round(height * 0.067), isteW, isteH);
-    } catch (e) {
-      console.error('[Canvas] ISTE logo draw failed:', e);
+  // Top Right Logo: Event 1 uses RIT-TECHNEBIZ logo; Event 2+ uses ISTE logo
+  if (isEvent1) {
+    const technebizSrc = getTechnebizLogoAsset();
+    if (technebizSrc) {
+      try {
+        const tbImg = await ritLoadImage(technebizSrc);
+        const tbH = Math.round(height * 0.076);
+        const tbW = Math.round(tbH * (101 / 78));
+        const tbX = width - Math.round(width * 0.061) - tbW;
+        ctx.drawImage(tbImg, tbX, Math.round(height * 0.067), tbW, tbH);
+      } catch (e) {
+        console.error('[Canvas] TECHNEBIZ logo draw failed:', e);
+      }
+    }
+  } else {
+    const isteSrc = (typeof getIsteLogoAsset === 'function') ? getIsteLogoAsset() : getTechnebizLogoAsset();
+    if (isteSrc) {
+      try {
+        const isteImg = await ritLoadImage(isteSrc);
+        const isteH = Math.round(height * 0.088);
+        const aspect = (isteImg && isteImg.naturalWidth && isteImg.naturalHeight) ? (isteImg.naturalWidth / isteImg.naturalHeight) : (415 / 410);
+        const isteW = Math.round(isteH * aspect);
+        const isteX = width - Math.round(width * 0.061) - isteW;
+        ctx.drawImage(isteImg, isteX, Math.round(height * 0.067), isteW, isteH);
+      } catch (e) {
+        console.error('[Canvas] ISTE logo draw failed:', e);
+      }
     }
   }
 
@@ -459,7 +517,7 @@ async function drawRitCertificate(canvas, certData = {}, options = {}) {
   // 7. Recipient Participant Name & College Name
   const participantName = certData.participant_name || certData.student_name || 'Mr./Ms. PARTICIPANT NAME';
   const participantCollege = certData.participant_college || certData.college_name || '';
-  const hasCollege = Boolean(participantCollege && participantCollege.trim().length > 0);
+  const hasCollege = !isEvent1 && Boolean(participantCollege && participantCollege.trim().length > 0);
 
   let nameFontSize = 66;
   if (participantName.length > 26) nameFontSize = 52;
@@ -479,42 +537,7 @@ async function drawRitCertificate(canvas, certData = {}, options = {}) {
     ctx.fillText(participantName, width / 2, Math.round(height * 0.474));
   }
 
-  // 8. Description Paragraph: Dynamic multi-line rendering with auto-wrapping
-  let canvasBodyText = "";
-  const rawWording = (certData.certificate_wording || certData.certificate_content || "").trim();
-  const pName = certData.participant_name || certData.student_name || "Mr./Ms. PARTICIPANT NAME";
-
-  if (rawWording) {
-    let replaced = rawWording.replace(/\[(?:Participant\s+Name|PARTICIPANT\s+NAME|Student\s+Name|STUDENT\s+NAME)\]/gi, pName);
-    const lowerReplaced = replaced.toLowerCase();
-    const lowerPName = pName.toLowerCase();
-    const preambleIdx = lowerReplaced.indexOf("this is to certify that");
-    if (preambleIdx !== -1) {
-      let afterPreamble = replaced.substring(preambleIdx + 23).trim();
-      if (afterPreamble.toLowerCase().startsWith(lowerPName)) {
-        afterPreamble = afterPreamble.substring(lowerPName.length).trim();
-      }
-      if (afterPreamble.startsWith(",")) afterPreamble = afterPreamble.substring(1).trim();
-      canvasBodyText = afterPreamble;
-    } else {
-      canvasBodyText = replaced;
-    }
-  }
-
-  if (!canvasBodyText) {
-    const progTitle = certData.programme_title || "One Week Online Short-Term Training Programme (STTP)";
-    const eventTopic = certData.event_name || certData.programme_topic || "Emerging Blockchain Technologies";
-    const orgDept = certData.department || "Department of Computer Science and Business Systems (CSBS)";
-    const assoc = (certData.association || "").trim();
-    const instName = certData.organizing_institution || certData.host_institution || (certData.institution && certData.institution.toLowerCase().includes('ramco') ? certData.institution : "Ramco Institute of Technology, Rajapalayam");
-    const dates = certData.programme_dates || certData.event_date || "October 12, 2026, to October 18, 2026";
-    const assocPhrase = assoc ? (", in association with the " + assoc) : "";
-    canvasBodyText = "has actively participated in the " + progTitle + " on \"" + eventTopic + "\", organized by the " + orgDept + assocPhrase + ", " + instName + ", from " + dates + ".";
-  }
-
-  ctx.font = "normal 26px \"Times New Roman\", Georgia, serif";
-  ctx.fillStyle = "#1F2937";
-
+  // 8. Description Paragraph
   function wrapCanvasLines(text, maxWidth) {
     const words = text.split(" ");
     const lns = [];
@@ -532,12 +555,103 @@ async function drawRitCertificate(canvas, certData = {}, options = {}) {
     return lns;
   }
 
-  const canvasLines = wrapCanvasLines(canvasBodyText, Math.round(width * 0.78));
-  const canvasLineSpacing = hasCollege ? 34 : 38;
-  const canvasStartY = (hasCollege ? Math.round(height * 0.550) : Math.round(height * 0.540)) + Math.round((4 - canvasLines.length) * 12);
-  canvasLines.forEach((ln, idx) => {
-    ctx.fillText(ln, width / 2, canvasStartY + (idx * canvasLineSpacing));
-  });
+  if (isEvent1) {
+    const customWording = (certData.certificate_wording || certData.certificate_content || '').trim();
+    const isCustomDescription = customWording && !customWording.toLowerCase().includes('emerging blockchain');
+
+    if (isCustomDescription) {
+      ctx.font = 'normal 26px "Times New Roman", Georgia, serif';
+      ctx.fillStyle = '#1F2937';
+      const customLines = wrapCanvasLines(customWording, Math.round(width * 0.78));
+      customLines.forEach((ln, idx) => {
+        ctx.fillText(ln, width / 2, Math.round(height * 0.555) + (idx * 38));
+      });
+    } else {
+      let eventTopic = certData.event_name || 'Emerging Blockchain Technologies';
+      if (eventTopic.includes('Emerging Blockchain')) {
+        eventTopic = 'Emerging Blockchain Technologies';
+      }
+      function renderCanvasStyledLine(segments, y, gap = 10) {
+        const measured = segments.map(seg => {
+          ctx.font = `${seg.bold ? 'bold ' : 'normal '}28px "Times New Roman", Georgia, serif`;
+          const w = ctx.measureText(seg.text).width;
+          return { ...seg, w };
+        });
+        const totalW = measured.reduce((s, m) => s + m.w, 0) + (measured.length - 1) * gap;
+        let x = (width - totalW) / 2;
+        const prevAlign = ctx.textAlign;
+        ctx.textAlign = 'left';
+        for (const seg of measured) {
+          ctx.font = `${seg.bold ? 'bold ' : 'normal '}28px "Times New Roman", Georgia, serif`;
+          ctx.fillStyle = seg.bold ? '#3B0764' : '#1F2937';
+          ctx.fillText(seg.text, x, y);
+          x += seg.w + gap;
+        }
+        ctx.textAlign = prevAlign;
+      }
+      renderCanvasStyledLine([
+        { text: 'for active participation in the', bold: false },
+        { text: 'One Week Online Short-Term Training Programme (STTP)', bold: true },
+        { text: 'on', bold: false }
+      ], Math.round(height * 0.545));
+      renderCanvasStyledLine([
+        { text: '“' + eventTopic + '”,', bold: true },
+        { text: 'organized by the', bold: false },
+        { text: 'Department of Computer Science and', bold: true }
+      ], Math.round(height * 0.578));
+      renderCanvasStyledLine([
+        { text: 'Business Systems (CSBS)', bold: true },
+        { text: 'at', bold: false },
+        { text: 'Ramco Institute of Technology, Rajapalayam', bold: true },
+        { text: 'from', bold: false }
+      ], Math.round(height * 0.611));
+      renderCanvasStyledLine([
+        { text: 'October 12, 2026, to October 18, 2026.', bold: true }
+      ], Math.round(height * 0.644));
+    }
+  } else {
+    let canvasBodyText = "";
+    const rawWording = (certData.certificate_wording || certData.certificate_content || "").trim();
+    const pName = certData.participant_name || certData.student_name || "Mr./Ms. PARTICIPANT NAME";
+
+    if (rawWording) {
+      let replaced = rawWording.replace(/\[(?:Participant\s+Name|PARTICIPANT\s+NAME|Student\s+Name|STUDENT\s+NAME)\]/gi, pName);
+      const lowerReplaced = replaced.toLowerCase();
+      const lowerPName = pName.toLowerCase();
+      const preambleIdx = lowerReplaced.indexOf("this is to certify that");
+      if (preambleIdx !== -1) {
+        let afterPreamble = replaced.substring(preambleIdx + 23).trim();
+        if (afterPreamble.toLowerCase().startsWith(lowerPName)) {
+          afterPreamble = afterPreamble.substring(lowerPName.length).trim();
+        }
+        if (afterPreamble.startsWith(",")) afterPreamble = afterPreamble.substring(1).trim();
+        canvasBodyText = afterPreamble;
+      } else {
+        canvasBodyText = replaced;
+      }
+    }
+
+    if (!canvasBodyText) {
+      const progTitle = certData.programme_title || "One Week Online Short-Term Training Programme (STTP)";
+      const eventTopic = certData.event_name || certData.programme_topic || "Emerging Blockchain Technologies";
+      const orgDept = certData.department || "Department of Computer Science and Business Systems (CSBS)";
+      const assoc = (certData.association || "").trim();
+      const instName = certData.organizing_institution || certData.host_institution || (certData.institution && certData.institution.toLowerCase().includes('ramco') ? certData.institution : "Ramco Institute of Technology, Rajapalayam");
+      const dates = certData.programme_dates || certData.event_date || "October 12, 2026, to October 18, 2026";
+      const assocPhrase = assoc ? (", in association with the " + assoc) : "";
+      canvasBodyText = "has actively participated in the " + progTitle + " on \"" + eventTopic + "\", organized by the " + orgDept + assocPhrase + ", " + instName + ", from " + dates + ".";
+    }
+
+    ctx.font = "normal 26px \"Times New Roman\", Georgia, serif";
+    ctx.fillStyle = "#1F2937";
+
+    const canvasLines = wrapCanvasLines(canvasBodyText, Math.round(width * 0.78));
+    const canvasLineSpacing = hasCollege ? 34 : 38;
+    const canvasStartY = (hasCollege ? Math.round(height * 0.550) : Math.round(height * 0.540)) + Math.round((4 - canvasLines.length) * 12);
+    canvasLines.forEach((ln, idx) => {
+      ctx.fillText(ln, width / 2, canvasStartY + (idx * canvasLineSpacing));
+    });
+  }
 
   // 9. Signatures in 4 Groups with Vertical Separators
   const sigPositions = [
@@ -549,12 +663,16 @@ async function drawRitCertificate(canvas, certData = {}, options = {}) {
     Math.round(width * 0.764)
   ];
   const sigLineY = Math.round(height * 0.814);
-  const defaultSigRoles = ['dinesh', 'yazhini', 'preethiram', 'kesavaraja', 'rajakarunakaran', 'ganesan'];
-  const defaultSigNames = ['Dr. S.Erana Verrappa Dinesh', 'Mrs. B.Yazhini', 'Ms. Preethi Ram', 'Dr. D. Kesavaraja', 'Dr. S. Rajakarunakaran', 'Dr. L. Ganesan'];
+  const defaultSigRoles = isEvent1
+    ? ['jeyasundari', 'rekha', 'ramakrishnan', 'kesavaraja', 'rajakarunakaran', 'ganesan']
+    : ['dinesh', 'yazhini', 'preethiram', 'kesavaraja', 'rajakarunakaran', 'ganesan'];
+  const defaultSigNames = isEvent1
+    ? ['Dr. M. Jeya Sundari', 'Mrs. M. Rekha', 'Mr. M. Rama Krishnan', 'Dr. D. Kesavaraja', 'Dr. S. Rajakarunakaran', 'Dr. L. Ganesan']
+    : ['Dr. S.Erana Verrappa Dinesh', 'Mrs. B.Yazhini', 'Ms. Preethi Ram', 'Dr. D. Kesavaraja', 'Dr. S. Rajakarunakaran', 'Dr. L. Ganesan'];
 
   for (let i = 1; i <= 6; i++) {
-    const sigKey = certData['signatory_' + i + '_sig'] || defaultSigRoles[i - 1];
-    const sigAsset = getSignatoryAsset(sigKey) || getSignatoryAsset(defaultSigRoles[i - 1]);
+    let sName = certData['signatory_' + i + '_name'] || certData['signatory' + i + '_name'] || defaultSigNames[i - 1];
+    const sigAsset = getSignatoryAsset(certData['signatory_' + i + '_sig']) || getSignatoryAsset(sName) || getSignatoryAsset(defaultSigRoles[i - 1]);
     const sigImg = await ritLoadImage(sigAsset);
     const cx = sigPositions[i - 1];
 
@@ -595,14 +713,13 @@ async function drawRitCertificate(canvas, certData = {}, options = {}) {
     // Name
     ctx.font = 'bold 16px "Times New Roman", Georgia, serif';
     ctx.fillStyle = '#111827';
-    let sName = certData['signatory_' + i + '_name'] || certData['signatory' + i + '_name'] || defaultSigNames[i - 1];
     ctx.fillText(sName, cx, sigLineY + 20);
   }
 
   // Roles
   ctx.font = 'bold 17px "Times New Roman", Georgia, serif';
   ctx.fillStyle = '#4A154B';
-  ctx.fillText('Faculty Coordinators', sigPositions[1], sigLineY + 44);
+  ctx.fillText(isEvent1 ? 'Faculty Coordinator(s)' : 'Faculty Coordinators', sigPositions[1], sigLineY + 44);
   ctx.fillText('Convenor', sigPositions[3], sigLineY + 44);
   ctx.fillText('Patron', sigPositions[4], sigLineY + 44);
   ctx.fillText('Chief Patron', sigPositions[5], sigLineY + 44);
@@ -662,6 +779,7 @@ async function createCertificatePdf(certData = {}) {
 
   const pageWidth = 297;
   const pageHeight = 210;
+  const isEvent1 = isEventOneCertificate(certData);
 
   // 1. Full-Bleed Decorative Background Asset
   const bgData = certData.background || getBackgroundAsset();
@@ -697,19 +815,34 @@ async function createCertificatePdf(certData = {}) {
     }
   }
 
-  // ISTE Logo -- top right (replacing Technebiz, maintaining proper aspect ratio)
-  const isteLogoData = (typeof getIsteLogoAsset === 'function') ? getIsteLogoAsset() : getTechnebizLogoAsset();
-  if (isteLogoData) {
-    try {
-      const props = doc.getImageProperties(isteLogoData);
-      const isteH = 20.0;
-      const aspect = (props && props.width && props.height) ? (props.width / props.height) : (415 / 410);
-      const isteW = isteH * aspect;
-      const isteX = pageWidth - 15.0 - isteW;
-      const isteFormat = (isteLogoData.startsWith('data:image/png') || (props && props.fileType === 'PNG')) ? 'PNG' : 'JPEG';
-      doc.addImage(isteLogoData, isteFormat, isteX, 14.0, isteW, isteH);
-    } catch (e) {
-      console.error('[Asset Error] ISTE logo embed failed:', e);
+  // Top Right Logo: Event 1 uses RIT-TECHNEBIZ logo; Event 2+ uses ISTE logo
+  if (isEvent1) {
+    const technebizLogoData = getTechnebizLogoAsset();
+    if (technebizLogoData) {
+      try {
+        const tbLogoH = 16.0;
+        const tbLogoW = tbLogoH * (101 / 78);
+        const tbLogoX = pageWidth - 15.0 - tbLogoW;
+        doc.addImage(technebizLogoData, 'PNG', tbLogoX, 14.0, tbLogoW, tbLogoH);
+      } catch (e) {
+        console.error('[Asset Error] TECHNEBIZ logo embed failed:', e);
+      }
+    }
+  } else {
+    // ISTE Logo -- top right (maintaining proper aspect ratio)
+    const isteLogoData = (typeof getIsteLogoAsset === 'function') ? getIsteLogoAsset() : getTechnebizLogoAsset();
+    if (isteLogoData) {
+      try {
+        const props = doc.getImageProperties(isteLogoData);
+        const isteH = 20.0;
+        const aspect = (props && props.width && props.height) ? (props.width / props.height) : (415 / 410);
+        const isteW = isteH * aspect;
+        const isteX = pageWidth - 15.0 - isteW;
+        const isteFormat = (isteLogoData.startsWith('data:image/png') || (props && props.fileType === 'PNG')) ? 'PNG' : 'JPEG';
+        doc.addImage(isteLogoData, isteFormat, isteX, 14.0, isteW, isteH);
+      } catch (e) {
+        console.error('[Asset Error] ISTE logo embed failed:', e);
+      }
     }
   }
 
@@ -808,7 +941,7 @@ async function createCertificatePdf(certData = {}) {
   // 7. Participant Name (Dynamic) & College Name
   const participantName = sanitizePdfText(certData.participant_name || certData.student_name || 'Mr./Ms. PARTICIPANT NAME');
   const participantCollege = sanitizePdfText(certData.participant_college || certData.college_name || '');
-  const hasCollege = Boolean(participantCollege && participantCollege.trim().length > 0);
+  const hasCollege = !isEvent1 && Boolean(participantCollege && participantCollege.trim().length > 0);
 
   doc.setFont('times', 'bolditalic');
   let nameSize = 34.0;
@@ -832,73 +965,151 @@ async function createCertificatePdf(certData = {}) {
     doc.text(participantName, pageWidth / 2, 119.5, { align: 'center' });
   }
 
-  // 8. Event Description Paragraph: Dynamic multi-line rendering with auto-wrapping & vertical centering
-  let pdfBodyText = "";
-  const rawPdfWording = (certData.certificate_wording || certData.certificate_content || "").trim();
-  const pdfPName = sanitizePdfText(certData.participant_name || certData.student_name || "Mr./Ms. PARTICIPANT NAME");
+  // 8. Event Description Paragraph
+  if (isEvent1) {
+    // Event 1 (STTP) exact reference layout: 17.0pt Times New Roman with bold deepPurple highlights
+    function renderStyledLine(segments, y, spaceGap = 1.8) {
+      const computed = segments.map(seg => {
+        doc.setFont(seg.font, seg.style);
+        doc.setFontSize(seg.size);
+        const cleanText = sanitizePdfText(seg.text).trim();
+        let w = doc.getTextWidth(cleanText);
+        if (seg.font === 'times' && (seg.style === 'bold' || seg.style === 'bolditalic')) {
+          w += 0.8;
+        }
+        return { ...seg, cleanText, width: w };
+      });
 
-  if (rawPdfWording) {
-    let replaced = rawPdfWording.replace(/\[(?:Participant\s+Name|PARTICIPANT\s+NAME|Student\s+Name|STUDENT\s+NAME)\]/gi, pdfPName);
-    const lowerReplaced = replaced.toLowerCase();
-    const lowerPName = pdfPName.toLowerCase();
-    const preambleIdx = lowerReplaced.indexOf("this is to certify that");
-    if (preambleIdx !== -1) {
-      let afterPreamble = replaced.substring(preambleIdx + 23).trim();
-      if (afterPreamble.toLowerCase().startsWith(lowerPName)) {
-        afterPreamble = afterPreamble.substring(lowerPName.length).trim();
+      const totalGaps = (segments.length - 1) * spaceGap;
+      const totalW = computed.reduce((sum, s) => sum + s.width, 0) + totalGaps;
+      let startX = (pageWidth - totalW) / 2;
+
+      for (const seg of computed) {
+        doc.setFont(seg.font, seg.style);
+        doc.setFontSize(seg.size);
+        doc.setTextColor(seg.color[0], seg.color[1], seg.color[2]);
+        doc.text(seg.cleanText, startX, y);
+        startX += seg.width + spaceGap;
       }
-      if (afterPreamble.startsWith(",")) afterPreamble = afterPreamble.substring(1).trim();
-      pdfBodyText = afterPreamble;
-    } else {
-      pdfBodyText = replaced;
     }
-  }
 
-  if (!pdfBodyText) {
-    const progTitle = certData.programme_title || "One Week Online Short-Term Training Programme (STTP)";
-    const eventTopic = certData.event_name || certData.programme_topic || "Emerging Blockchain Technologies";
-    const orgDept = certData.department || "Department of Computer Science and Business Systems (CSBS)";
-    const assoc = (certData.association || "").trim();
-    const instName = certData.organizing_institution || certData.host_institution || (certData.institution && certData.institution.toLowerCase().includes('ramco') ? certData.institution : "Ramco Institute of Technology, Rajapalayam");
-    const dates = certData.programme_dates || certData.event_date || "October 12, 2026, to October 18, 2026";
-    const assocPhrase = assoc ? (", in association with the " + assoc) : "";
-    pdfBodyText = "has actively participated in the " + progTitle + " on \"" + eventTopic + "\", organized by the " + orgDept + assocPhrase + ", " + instName + ", from " + dates + ".";
-  }
+    const customWording = (certData.certificate_wording || certData.certificate_content || '').trim();
+    const isCustomDescription = customWording && !customWording.toLowerCase().includes('emerging blockchain');
 
-  const availableTop = hasCollege ? 131.0 : 129.0;
-  const availableBottom = 166.0;
-  const totalAvailableHeight = availableBottom - availableTop;
+    if (isCustomDescription) {
+      const wrappedLines = doc.splitTextToSize(sanitizePdfText(customWording), 240);
+      const startY = 132.5;
+      doc.setFont('times', 'normal');
+      doc.setFontSize(15.0);
+      doc.setTextColor(darkGrey[0], darkGrey[1], darkGrey[2]);
+      wrappedLines.forEach((ln, idx) => {
+        doc.text(sanitizePdfText(ln), pageWidth / 2, startY + (idx * 8.0), { align: 'center' });
+      });
+    } else {
+      const pSize = 17.0;
+      const progTitle = 'One Week Online Short-Term Training Programme (STTP)';
+      let eventTopic = certData.event_name || 'Emerging Blockchain Technologies';
+      if (eventTopic.includes('Emerging Blockchain')) {
+        eventTopic = 'Emerging Blockchain Technologies';
+      }
+      const orgDept = 'Department of Computer Science and';
+      const orgInst = 'Ramco Institute of Technology, Rajapalayam';
+      const dates = 'October 12, 2026, to October 18, 2026.';
 
-  doc.setFont("times", "normal");
-  let bodyFontSize = 14.5;
-  if (pdfBodyText.length > 340 || hasCollege) bodyFontSize = 13.5;
-  if (pdfBodyText.length > 440) bodyFontSize = 12.0;
-  doc.setFontSize(bodyFontSize);
+      renderStyledLine([
+        { text: 'for active participation in the', font: 'times', style: 'normal', size: pSize, color: darkGrey },
+        { text: progTitle, font: 'times', style: 'bold', size: pSize, color: deepPurple },
+        { text: 'on', font: 'times', style: 'normal', size: pSize, color: darkGrey }
+      ], 132.5, 2.4);
 
-  const wrappedLines = doc.splitTextToSize(pdfBodyText, 236);
-  let lineSpacing = 7.2;
-  if (wrappedLines.length <= 3) {
-    lineSpacing = hasCollege ? 7.6 : 8.2;
-  } else if (wrappedLines.length === 4) {
-    lineSpacing = hasCollege ? 6.8 : 7.4;
+      renderStyledLine([
+        { text: '“' + eventTopic + '”,', font: 'times', style: 'bold', size: pSize, color: deepPurple },
+        { text: 'organized by the', font: 'times', style: 'normal', size: pSize, color: darkGrey },
+        { text: orgDept, font: 'times', style: 'bold', size: pSize, color: deepPurple }
+      ], 141.0, 2.4);
+
+      renderStyledLine([
+        { text: 'Business Systems (CSBS)', font: 'times', style: 'bold', size: pSize, color: deepPurple },
+        { text: 'at', font: 'times', style: 'normal', size: pSize, color: darkGrey },
+        { text: orgInst, font: 'times', style: 'bold', size: pSize, color: deepPurple },
+        { text: 'from', font: 'times', style: 'normal', size: pSize, color: darkGrey }
+      ], 149.5, 2.4);
+
+      renderStyledLine([
+        { text: dates, font: 'times', style: 'bold', size: pSize, color: deepPurple }
+      ], 157.5, 2.4);
+    }
   } else {
-    lineSpacing = 6.2;
-  }
-  const blockHeight = (wrappedLines.length - 1) * lineSpacing;
-  const startY = availableTop + (totalAvailableHeight - blockHeight) / 2;
+    // Event 2+ dynamic multi-line rendering with auto-wrapping & vertical centering
+    let pdfBodyText = "";
+    const rawPdfWording = (certData.certificate_wording || certData.certificate_content || "").trim();
+    const pdfPName = sanitizePdfText(certData.participant_name || certData.student_name || "Mr./Ms. PARTICIPANT NAME");
 
-  doc.setTextColor(darkGrey[0], darkGrey[1], darkGrey[2]);
-  wrappedLines.forEach((ln, idx) => {
-    doc.text(sanitizePdfText(ln), pageWidth / 2, startY + (idx * lineSpacing), { align: "center" });
-  });
+    if (rawPdfWording) {
+      let replaced = rawPdfWording.replace(/\[(?:Participant\s+Name|PARTICIPANT\s+NAME|Student\s+Name|STUDENT\s+NAME)\]/gi, pdfPName);
+      const lowerReplaced = replaced.toLowerCase();
+      const lowerPName = pdfPName.toLowerCase();
+      const preambleIdx = lowerReplaced.indexOf("this is to certify that");
+      if (preambleIdx !== -1) {
+        let afterPreamble = replaced.substring(preambleIdx + 23).trim();
+        if (afterPreamble.toLowerCase().startsWith(lowerPName)) {
+          afterPreamble = afterPreamble.substring(lowerPName.length).trim();
+        }
+        if (afterPreamble.startsWith(",")) afterPreamble = afterPreamble.substring(1).trim();
+        pdfBodyText = afterPreamble;
+      } else {
+        pdfBodyText = replaced;
+      }
+    }
+
+    if (!pdfBodyText) {
+      const progTitle = certData.programme_title || "One Week Online Short-Term Training Programme (STTP)";
+      const eventTopic = certData.event_name || certData.programme_topic || "Emerging Blockchain Technologies";
+      const orgDept = certData.department || "Department of Computer Science and Business Systems (CSBS)";
+      const assoc = (certData.association || "").trim();
+      const instName = certData.organizing_institution || certData.host_institution || (certData.institution && certData.institution.toLowerCase().includes('ramco') ? certData.institution : "Ramco Institute of Technology, Rajapalayam");
+      const dates = certData.programme_dates || certData.event_date || "October 12, 2026, to October 18, 2026";
+      const assocPhrase = assoc ? (", in association with the " + assoc) : "";
+      pdfBodyText = "has actively participated in the " + progTitle + " on \"" + eventTopic + "\", organized by the " + orgDept + assocPhrase + ", " + instName + ", from " + dates + ".";
+    }
+
+    const availableTop = hasCollege ? 131.0 : 129.0;
+    const availableBottom = 166.0;
+    const totalAvailableHeight = availableBottom - availableTop;
+
+    doc.setFont("times", "normal");
+    let bodyFontSize = 14.5;
+    if (pdfBodyText.length > 340 || hasCollege) bodyFontSize = 13.5;
+    if (pdfBodyText.length > 440) bodyFontSize = 12.0;
+    doc.setFontSize(bodyFontSize);
+
+    const wrappedLines = doc.splitTextToSize(pdfBodyText, 236);
+    let lineSpacing = 7.2;
+    if (wrappedLines.length <= 3) {
+      lineSpacing = hasCollege ? 7.6 : 8.2;
+    } else if (wrappedLines.length === 4) {
+      lineSpacing = hasCollege ? 6.8 : 7.4;
+    } else {
+      lineSpacing = 6.2;
+    }
+    const blockHeight = (wrappedLines.length - 1) * lineSpacing;
+    const startY = availableTop + (totalAvailableHeight - blockHeight) / 2;
+
+    doc.setTextColor(darkGrey[0], darkGrey[1], darkGrey[2]);
+    wrappedLines.forEach((ln, idx) => {
+      doc.text(sanitizePdfText(ln), pageWidth / 2, startY + (idx * lineSpacing), { align: "center" });
+    });
+  }
 
   // 9. Signatures Section with all 6 authentic handwritten signatures
   const sigLineY = 174.0;
   const sigPositions = [30.2, 68.3, 108.5, 152.6, 191.0, 235.1];
-  const defaultSigRoles = ['dinesh', 'yazhini', 'preethiram', 'kesavaraja', 'rajakarunakaran', 'ganesan'];
+  const defaultSigRoles = isEvent1
+    ? ['jeyasundari', 'rekha', 'ramakrishnan', 'kesavaraja', 'rajakarunakaran', 'ganesan']
+    : ['dinesh', 'yazhini', 'preethiram', 'kesavaraja', 'rajakarunakaran', 'ganesan'];
 
-  function renderSigBlock(sigKey, cx, name, lineWidth = 30, lineCenterX = cx, sigCenterX = cx) {
-    const asset = getSignatoryAsset(sigKey);
+  function renderSigBlock(sigKey, cx, name, lineWidth = 30, lineCenterX = cx, sigCenterX = cx, fallbackRole = null) {
+    const asset = getSignatoryAsset(sigKey) || getSignatoryAsset(name) || getSignatoryAsset(fallbackRole);
     if (asset) {
       try {
         const props = doc.getImageProperties(asset);
@@ -941,25 +1152,25 @@ async function createCertificatePdf(certData = {}) {
   }
 
   // 1, 2, 3: Faculty Coordinators
-  const sig1Name = certData.signatory_1_name || certData.signatory1_name || 'Dr. S.Erana Verrappa Dinesh';
-  const sig2Name = certData.signatory_2_name || certData.signatory2_name || 'Mrs. B.Yazhini';
-  const sig3Name = certData.signatory_3_name || certData.signatory3_name || 'Ms. Preethi Ram';
+  const sig1Name = certData.signatory_1_name || certData.signatory1_name || (isEvent1 ? 'Dr. M. Jeya Sundari' : 'Dr. S.Erana Verrappa Dinesh');
+  const sig2Name = certData.signatory_2_name || certData.signatory2_name || (isEvent1 ? 'Mrs. M. Rekha' : 'Mrs. B.Yazhini');
+  const sig3Name = certData.signatory_3_name || certData.signatory3_name || (isEvent1 ? 'Mr. M. Rama Krishnan' : 'Ms. Preethi Ram');
 
-  renderSigBlock(certData.signatory_1_sig || defaultSigRoles[0], sigPositions[0], sig1Name, 31);
-  renderSigBlock(certData.signatory_2_sig || defaultSigRoles[1], sigPositions[1], sig2Name, 29);
-  renderSigBlock(certData.signatory_3_sig || defaultSigRoles[2], sigPositions[2], sig3Name, 36);
+  renderSigBlock(certData.signatory_1_sig, sigPositions[0], sig1Name, 31, sigPositions[0], sigPositions[0], defaultSigRoles[0]);
+  renderSigBlock(certData.signatory_2_sig, sigPositions[1], sig2Name, 29, sigPositions[1], sigPositions[1], defaultSigRoles[1]);
+  renderSigBlock(certData.signatory_3_sig, sigPositions[2], sig3Name, 36, sigPositions[2], sigPositions[2], defaultSigRoles[2]);
 
   doc.setFont('times', 'bold');
   doc.setFontSize(10.5);
   doc.setTextColor(74, 21, 75);
-  doc.text('Faculty Coordinators', sigPositions[1], sigLineY + 11.0, { align: 'center' });
+  doc.text(isEvent1 ? 'Faculty Coordinator(s)' : 'Faculty Coordinators', sigPositions[1], sigLineY + 11.0, { align: 'center' });
 
   // Separator 1
   drawVerticalSep(129.5);
 
   // 4: Convenor
   const sig4Name = certData.signatory_4_name || certData.signatory4_name || 'Dr. D. Kesavaraja';
-  renderSigBlock(certData.signatory_4_sig || defaultSigRoles[3], sigPositions[3], sig4Name, 29);
+  renderSigBlock(certData.signatory_4_sig, sigPositions[3], sig4Name, 29, sigPositions[3], sigPositions[3], defaultSigRoles[3]);
   doc.setFont('times', 'bold');
   doc.setFontSize(10.5);
   doc.setTextColor(74, 21, 75);
@@ -972,7 +1183,7 @@ async function createCertificatePdf(certData = {}) {
   const sig5Name = certData.signatory_5_name || certData.signatory5_name || 'Dr. S. Rajakarunakaran';
   const patronCenter = sigPositions[4]; // 191.0 mm (centered symmetrically between Sep 2 at 169.5 and Sep 3 at 212.0)
   const patronLineWidth = 28;
-  renderSigBlock(certData.signatory_5_sig || defaultSigRoles[4], patronCenter, sig5Name, patronLineWidth, patronCenter, patronCenter);
+  renderSigBlock(certData.signatory_5_sig, patronCenter, sig5Name, patronLineWidth, patronCenter, patronCenter, defaultSigRoles[4]);
   doc.setFont('times', 'bold');
   doc.setFontSize(10.5);
   doc.setTextColor(74, 21, 75);
@@ -983,7 +1194,7 @@ async function createCertificatePdf(certData = {}) {
 
   // 6: Chief Patron
   const sig6Name = certData.signatory_6_name || certData.signatory6_name || 'Dr. L. Ganesan';
-  renderSigBlock(certData.signatory_6_sig || defaultSigRoles[5], sigPositions[5], sig6Name, 31);
+  renderSigBlock(certData.signatory_6_sig, sigPositions[5], sig6Name, 31, sigPositions[5], sigPositions[5], defaultSigRoles[5]);
   doc.setFont('times', 'bold');
   doc.setFontSize(10.5);
   doc.setTextColor(74, 21, 75);
@@ -1044,9 +1255,12 @@ window.RIT_CERT_ASSETS = {
   drawCertificate: drawRitCertificate,
   drawRitCertificate: drawRitCertificate,
   createCertificatePdf: createCertificatePdf,
+  isEventOneCertificate: isEventOneCertificate,
   loadImage: ritLoadImage,
   renderQrCode: ritRenderQrCode,
   getLogoAsset: getLogoAsset,
+  getTechnebizLogoAsset: getTechnebizLogoAsset,
+  getIsteLogoAsset: getIsteLogoAsset,
   getSignatoryAsset: getSignatoryAsset
 };
 
@@ -1055,8 +1269,10 @@ if (typeof module !== 'undefined' && module.exports) {
     ...window.RIT_CERT_ASSETS,
     drawRitCertificate,
     createCertificatePdf,
+    isEventOneCertificate,
     getLogoAsset,
     getTechnebizLogoAsset,
+    getIsteLogoAsset,
     getSignatoryAsset
   };
 }

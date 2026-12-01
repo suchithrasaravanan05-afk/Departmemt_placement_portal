@@ -247,18 +247,23 @@ function selectProgrammeForGeneration(progIdOrNumber) {
   }
 
   // 4. Populate form fields in Section 3
+  const isEvent1 = (String(prog.event_number || '').padStart(2, '0').slice(-2) === '01' || prog.id === 'prog_01_sttp_blockchain');
   setFormParam(['tplCertTitle'], 'CERTIFICATE OF PARTICIPATION');
-  setFormParam(['tplCertType'], prog.programme_type || 'Faculty Development Programme (FDP)');
+  setFormParam(['tplCertType'], prog.programme_type || (isEvent1 ? 'STTP' : 'Faculty Development Programme (FDP)'));
   setFormParam(['tplProgrammeTitle', 'tplProgTitle'], prog.programme_title || '');
   setFormParam(['tplEventTopic', 'tplEventName'], prog.programme_topic || '');
   setFormParam(['tplDeptName', 'tplOrgDept'], prog.organizing_department || 'Department of Computer Science and Business Systems (CSBS)');
   setFormParam(['tplInstName', 'tplInstitution'], prog.institution_name || 'Ramco Institute of Technology, Rajapalayam');
 
-  const datesStr = (prog.start_date && prog.end_date) ? `${prog.start_date} to ${prog.end_date}` : (prog.start_date || prog.end_date || '');
+  const datesStr = isEvent1 && (!prog.start_date || prog.start_date === '2026-10-12')
+    ? 'October 12, 2026, to October 18, 2026'
+    : ((prog.start_date && prog.end_date) ? `${prog.start_date} to ${prog.end_date}` : (prog.start_date || prog.end_date || ''));
   setFormParam(['tplProgrammeDates', 'tplProgDates'], datesStr);
-  if (prog.end_date) setFormParam(['tplIssueDate'], prog.end_date);
+  if (prog.end_date) setFormParam(['tplIssueDate'], isEvent1 ? '18 October 2026' : prog.end_date);
 
-  setFormParam(['tplCertWording'], prog.certificate_content || '');
+  setFormParam(['tplCertWording'], isEvent1
+    ? 'for active participation in the One Week Online Short-Term Training Programme (STTP) on “Emerging Blockchain Technologies”, organized by the Department of Computer Science and Business Systems (CSBS) at Ramco Institute of Technology, Rajapalayam from October 12, 2026, to October 18, 2026.'
+    : (prog.certificate_content || ''));
   setFormParam(['tplIdPrefix'], `RITCB ${prog.event_number} `);
 
   // 5. Update Section 4 & 5 Event Info & ID format
@@ -272,11 +277,17 @@ function selectProgrammeForGeneration(progIdOrNumber) {
     document.getElementById('cgBatchIdFormatPreview').innerText = `RITCB ${prog.event_number} 0001`;
   }
 
-  // 6. Update Signatories for Event 01 / 02
+  // 6. Update Signatories for Event 01 vs Event 02+
   toggleSignatoryCount(6);
-  setSigFields(1, 'Dr. S.Erana Verrappa Dinesh', 'Faculty Coordinator', 'CSBS, RIT');
-  setSigFields(2, 'Mrs. B.Yazhini', 'Faculty Coordinator', 'CSBS, RIT');
-  setSigFields(3, 'Ms. Preethi Ram', 'Faculty Coordinator', 'CSBS, RIT');
+  if (isEvent1) {
+    setSigFields(1, 'Dr. M. Jeya Sundari', 'Faculty Coordinator', 'CSBS, RIT');
+    setSigFields(2, 'Mrs. M. Rekha', 'Faculty Coordinator', 'CSBS, RIT');
+    setSigFields(3, 'Mr. M. Rama Krishnan', 'Faculty Coordinator', 'CSBS, RIT');
+  } else {
+    setSigFields(1, 'Dr. S.Erana Verrappa Dinesh', 'Faculty Coordinator', 'CSBS, RIT');
+    setSigFields(2, 'Mrs. B.Yazhini', 'Faculty Coordinator', 'CSBS, RIT');
+    setSigFields(3, 'Ms. Preethi Ram', 'Faculty Coordinator', 'CSBS, RIT');
+  }
   setSigFields(4, 'Dr. D. Kesavaraja', 'Convenor', 'CSBS, RIT');
   setSigFields(5, 'Dr. S. Rajakarunakaran', 'Patron', 'RIT');
   setSigFields(6, 'Dr. L. Ganesan', 'Chief Patron', 'RIT');
@@ -953,15 +964,15 @@ function applyCertificatePreset(presetKey) {
     setFormParam(['tplEventTopic', 'tplEventName'], 'Emerging Blockchain Technologies');
     setFormParam(['tplDeptName', 'tplOrgDept'], 'Department of Computer Science and Business Systems (CSBS)');
     setFormParam(['tplInstName', 'tplInstitution'], 'Ramco Institute of Technology, Rajapalayam');
-    setFormParam(['tplProgrammeDates', 'tplProgDates'], '12 October 2026 to 18 October 2026');
+    setFormParam(['tplProgrammeDates', 'tplProgDates'], 'October 12, 2026, to October 18, 2026');
     setFormParam(['tplIssueDate'], '18 October 2026');
-    setFormParam(['tplCertWording'], 'This is to certify that [Participant Name] has actively participated in the One-Week Online Short-Term Training Programme (STTP) on "Emerging Blockchain Technologies", organized by the Department of Computer Science and Business Systems (CSBS), Ramco Institute of Technology, Rajapalayam, from 12 October 2026 to 18 October 2026.');
+    setFormParam(['tplCertWording'], 'for active participation in the One Week Online Short-Term Training Programme (STTP) on “Emerging Blockchain Technologies”, organized by the Department of Computer Science and Business Systems (CSBS) at Ramco Institute of Technology, Rajapalayam from October 12, 2026, to October 18, 2026.');
     setFormParam(['tplIdPrefix'], 'RITCB 01 ');
 
     toggleSignatoryCount(6);
-    setSigFields(1, 'Dr. S.Erana Verrappa Dinesh', 'Faculty Coordinator', 'CSBS, RIT');
-    setSigFields(2, 'Mrs. B.Yazhini', 'Faculty Coordinator', 'CSBS, RIT');
-    setSigFields(3, 'Ms. Preethi Ram', 'Faculty Coordinator', 'CSBS, RIT');
+    setSigFields(1, 'Dr. M. Jeya Sundari', 'Faculty Coordinator', 'CSBS, RIT');
+    setSigFields(2, 'Mrs. M. Rekha', 'Faculty Coordinator', 'CSBS, RIT');
+    setSigFields(3, 'Mr. M. Rama Krishnan', 'Faculty Coordinator', 'CSBS, RIT');
     setSigFields(4, 'Dr. D. Kesavaraja', 'Convenor', 'CSBS, RIT');
     setSigFields(5, 'Dr. S. Rajakarunakaran', 'Patron', 'RIT');
     setSigFields(6, 'Dr. L. Ganesan', 'Chief Patron', 'RIT');
@@ -1140,16 +1151,27 @@ async function saveCurrentTemplateAsPreset() {
 
 function updateLiveCertificatePreview() {
   const selectedProg = (certGenState.programmes || []).find(p => p.id === certGenState.selectedProgrammeId || p.event_number === certGenState.selectedEventNumber);
+  const isEvent1 = String(selectedProg?.event_number || certGenState.selectedEventNumber || '01').padStart(2, '0').slice(-2) === '01';
 
   const title = (document.getElementById('tplCertTitle')?.value || '').trim() || 'CERTIFICATE OF PARTICIPATION';
-  const progTitle = (document.getElementById('tplProgrammeTitle')?.value || document.getElementById('tplProgTitle')?.value || '').trim() || selectedProg?.programme_title || 'Two-Week International Industry-Oriented Faculty Development Programme';
-  const eventName = (document.getElementById('tplEventTopic')?.value || document.getElementById('tplEventName')?.value || '').trim() || selectedProg?.programme_topic || 'Engineering Superintelligent Systems for Sustainable Digital Transformation';
+  const progTitle = (document.getElementById('tplProgrammeTitle')?.value || document.getElementById('tplProgTitle')?.value || '').trim() || selectedProg?.programme_title || (isEvent1 ? 'One Week Online Short-Term Training Programme (STTP)' : 'Two-Week International Industry-Oriented Faculty Development Programme');
+  const eventName = (document.getElementById('tplEventTopic')?.value || document.getElementById('tplEventName')?.value || '').trim() || selectedProg?.programme_topic || (isEvent1 ? 'Emerging Blockchain Technologies' : 'Engineering Superintelligent Systems for Sustainable Digital Transformation');
   const orgDept = (document.getElementById('tplDeptName')?.value || document.getElementById('tplOrgDept')?.value || '').trim() || selectedProg?.organizing_department || 'Department of Computer Science and Business Systems (CSBS)';
   const institution = (document.getElementById('tplInstName')?.value || document.getElementById('tplInstitution')?.value || '').trim() || selectedProg?.institution_name || 'Ramco Institute of Technology, Rajapalayam';
-  const progDates = (document.getElementById('tplProgrammeDates')?.value || document.getElementById('tplProgDates')?.value || '').trim() || (selectedProg?.start_date && selectedProg?.end_date ? `${selectedProg.start_date} to ${selectedProg.end_date}` : 'October 26, 2026, to November 07, 2026');
+  const progDates = (document.getElementById('tplProgrammeDates')?.value || document.getElementById('tplProgDates')?.value || '').trim() || (isEvent1 ? 'October 12, 2026, to October 18, 2026' : (selectedProg?.start_date && selectedProg?.end_date ? `${selectedProg.start_date} to ${selectedProg.end_date}` : 'October 26, 2026, to November 07, 2026'));
   const issueDate = document.getElementById('tplIssueDate')?.value || selectedProg?.end_date || '';
   const idPrefix = (document.getElementById('tplIdPrefix')?.value || '').trim() || (certGenState.selectedEventNumber ? `RITCB ${certGenState.selectedEventNumber} ` : 'RITCB 02 ');
   const sigCount = parseInt(document.getElementById('tplSigCount')?.value || '6', 10);
+
+  // Update top-right logo in preview (Technebiz for Event 1, ISTE for Event 2+)
+  const rightLogoEl = document.getElementById('prevLogoRight') || document.querySelector('.cert-hdr-logo-right img');
+  if (rightLogoEl) {
+    rightLogoEl.src = isEvent1
+      ? ((window.RIT_CERT_ASSETS && window.RIT_CERT_ASSETS.getTechnebizLogoAsset && window.RIT_CERT_ASSETS.getTechnebizLogoAsset()) || 'certificate_logo/rit_technebiz_logo.png')
+      : ((window.RIT_CERT_ASSETS && window.RIT_CERT_ASSETS.getIsteLogoAsset && window.RIT_CERT_ASSETS.getIsteLogoAsset()) || 'certificate_logo/iste_logo.jpg');
+    rightLogoEl.alt = isEvent1 ? 'RIT-TECHNEBIZ Logo' : 'ISTE Logo';
+    rightLogoEl.style.display = '';
+  }
 
   // Sample participant name & college
   const sample = (certGenState.records && certGenState.records.length > 0) ? certGenState.records[0] : null;
@@ -1162,7 +1184,7 @@ function updateLiveCertificatePreview() {
 
   const prevCollegeEl = document.getElementById('prevStudentCollege');
   if (prevCollegeEl) {
-    if (participantCollege) {
+    if (!isEvent1 && participantCollege) {
       prevCollegeEl.innerText = participantCollege;
       prevCollegeEl.style.display = 'block';
     } else {
@@ -1173,19 +1195,32 @@ function updateLiveCertificatePreview() {
 
   // Dynamic preview wording paragraph matching selected event
   if (document.getElementById('prevWordingParagraph')) {
-    document.getElementById('prevWordingParagraph').innerHTML = `
-      for active participation in the <span class="cert-purple-bold" id="prevProgTitle">${escapeHtml(progTitle)}</span> on<br>
-      <span class="cert-purple-bold" id="prevEventTopic">“${escapeHtml(eventName)}”</span>, organized by the <span class="cert-purple-bold" id="prevOrgDept">${escapeHtml(orgDept)}</span><br>
-      at <span class="cert-purple-bold" id="prevInstitution">${escapeHtml(institution)}</span> from<br>
-      <span class="cert-purple-bold" id="prevProgDates">${escapeHtml(progDates)}.</span>
-    `;
+    if (isEvent1) {
+      let evTopicDisplay = eventName;
+      if (evTopicDisplay.includes('Emerging Blockchain')) evTopicDisplay = 'Emerging Blockchain Technologies';
+      document.getElementById('prevWordingParagraph').innerHTML = `
+        for active participation in the <span class="cert-purple-bold" id="prevProgTitle">${escapeHtml(progTitle)}</span> on<br>
+        <span class="cert-purple-bold" id="prevEventTopic">“${escapeHtml(evTopicDisplay)}”,</span> organized by the <span class="cert-purple-bold" id="prevOrgDept">Department of Computer Science and</span><br>
+        <span class="cert-purple-bold">Business Systems (CSBS)</span> at <span class="cert-purple-bold" id="prevInstitution">${escapeHtml(institution)}</span> from<br>
+        <span class="cert-purple-bold" id="prevProgDates">${escapeHtml(progDates)}.</span>
+      `;
+    } else {
+      document.getElementById('prevWordingParagraph').innerHTML = `
+        for active participation in the <span class="cert-purple-bold" id="prevProgTitle">${escapeHtml(progTitle)}</span> on<br>
+        <span class="cert-purple-bold" id="prevEventTopic">“${escapeHtml(eventName)}”</span>, organized by the <span class="cert-purple-bold" id="prevOrgDept">${escapeHtml(orgDept)}</span><br>
+        at <span class="cert-purple-bold" id="prevInstitution">${escapeHtml(institution)}</span> from<br>
+        <span class="cert-purple-bold" id="prevProgDates">${escapeHtml(progDates)}.</span>
+      `;
+    }
   }
 
   const sampleCertId = idPrefix ? `${idPrefix.trim()} 0001` : (certGenState.selectedEventNumber ? `RITCB ${certGenState.selectedEventNumber} 0001` : 'RITCB 02 0001');
   if (document.getElementById('prevCertId')) document.getElementById('prevCertId').innerText = sampleCertId;
 
   // Signatories 1 to 6
-  const defaultSigRoles = ['dinesh', 'yazhini', 'preethiram', 'kesavaraja', 'rajakarunakaran', 'ganesan'];
+  const defaultSigRoles = isEvent1
+    ? ['jeyasundari', 'rekha', 'ramakrishnan', 'kesavaraja', 'rajakarunakaran', 'ganesan']
+    : ['dinesh', 'yazhini', 'preethiram', 'kesavaraja', 'rajakarunakaran', 'ganesan'];
   for (let i = 1; i <= 6; i++) {
     const name = document.getElementById(`tplSig${i}Name`)?.value?.trim() || '';
     const titleVal = document.getElementById(`tplSig${i}Title`)?.value?.trim() || '';
@@ -1201,13 +1236,19 @@ function updateLiveCertificatePreview() {
         imgEl.src = customUploadedSignatures[i];
         imgEl.style.display = 'block';
       } else {
-        const defaultSig = (window.RIT_CERT_ASSETS && window.RIT_CERT_ASSETS.getSignatoryAsset)
-          ? window.RIT_CERT_ASSETS.getSignatoryAsset(defaultSigRoles[i - 1])
+        const resolver = window.RIT_CERT_ASSETS && window.RIT_CERT_ASSETS.getSignatoryAsset;
+        const resolvedSig = resolver
+          ? (resolver(name) || resolver(defaultSigRoles[i - 1]))
           : `signature/${defaultSigRoles[i - 1]}.png`;
-        imgEl.src = defaultSig;
+        imgEl.src = resolvedSig;
         imgEl.style.display = 'block';
       }
     }
+  }
+
+  const coordGroupLabel = document.getElementById('prevSigGroup1Label') || document.querySelector('#prevSigGroup1 .cert-sig-group-label');
+  if (coordGroupLabel) {
+    coordGroupLabel.innerText = isEvent1 ? 'Faculty Coordinator(s)' : 'Faculty Coordinators';
   }
 
   // QR preview — Plain text certificate ID only, strictly no URLs
@@ -1294,15 +1335,17 @@ async function proceedWithBatchGeneration() {
 
   try {
     const selectedProg = (certGenState.programmes || []).find(p => p.id === certGenState.selectedProgrammeId || p.event_number === certGenState.selectedEventNumber);
-    const evName = getFormParam(['tplEventTopic', 'tplEventName'], selectedProg?.programme_topic || eligibleRecords[0]?.event_name || 'Engineering Superintelligent Systems for Sustainable Digital Transformation');
+    const activeEventNum = String(selectedProg?.event_number || certGenState.selectedEventNumber || '02').padStart(2, '0').slice(-2);
+    const isActiveEvent1 = activeEventNum === '01';
+    const evName = getFormParam(['tplEventTopic', 'tplEventName'], selectedProg?.programme_topic || eligibleRecords[0]?.event_name || (isActiveEvent1 ? 'Emerging Blockchain Technologies' : 'Engineering Superintelligent Systems for Sustainable Digital Transformation'));
     const sigCount = parseInt(getFormParam(['tplSigCount'], '6'), 10);
-    const progTitle = getFormParam(['tplProgrammeTitle', 'tplProgTitle'], selectedProg?.programme_title || 'Two-Week International Industry-Oriented Faculty Development Programme');
-    const progDates = getFormParam(['tplProgrammeDates', 'tplProgDates'], (selectedProg?.start_date && selectedProg?.end_date) ? `${selectedProg.start_date} to ${selectedProg.end_date}` : 'October 26, 2026, to November 07, 2026');
+    const progTitle = getFormParam(['tplProgrammeTitle', 'tplProgTitle'], selectedProg?.programme_title || (isActiveEvent1 ? 'One Week Online Short-Term Training Programme (STTP)' : 'Two-Week International Industry-Oriented Faculty Development Programme'));
+    const progDates = getFormParam(['tplProgrammeDates', 'tplProgDates'], isActiveEvent1 ? 'October 12, 2026, to October 18, 2026' : ((selectedProg?.start_date && selectedProg?.end_date) ? `${selectedProg.start_date} to ${selectedProg.end_date}` : 'October 26, 2026, to November 07, 2026'));
     const orgDept = getFormParam(['tplDeptName', 'tplOrgDept'], selectedProg?.organizing_department || 'Department of Computer Science and Business Systems (CSBS)');
     const instName = getFormParam(['tplInstName', 'tplInstitution'], selectedProg?.institution_name || 'Ramco Institute of Technology, Rajapalayam');
     const certTitle = getFormParam(['tplCertTitle'], 'CERTIFICATE OF PARTICIPATION');
-    const certType = getFormParam(['tplCertType'], selectedProg?.programme_type || 'Faculty Development Programme (FDP)');
-    const idPrefix = getFormParam(['tplIdPrefix'], certGenState.selectedEventNumber ? `RITCB ${certGenState.selectedEventNumber} ` : 'RITCB 02 ');
+    const certType = getFormParam(['tplCertType'], selectedProg?.programme_type || (isActiveEvent1 ? 'STTP' : 'Faculty Development Programme (FDP)'));
+    const idPrefix = getFormParam(['tplIdPrefix'], `RITCB ${activeEventNum} `);
 
     const payload = {
       batch_title: `Batch - ${evName} (${new Date().toLocaleDateString('en-GB')})`,
@@ -1319,17 +1362,17 @@ async function proceedWithBatchGeneration() {
       certificate_wording: getFormParam(['tplCertWording'], selectedProg?.certificate_content || ''),
       id_prefix: idPrefix,
       signatory_count: sigCount,
-      signatory_1_name: document.getElementById('tplSig1Name')?.value?.trim() || 'Dr. S.Erana Verrappa Dinesh',
+      signatory_1_name: document.getElementById('tplSig1Name')?.value?.trim() || (isActiveEvent1 ? 'Dr. M. Jeya Sundari' : 'Dr. S.Erana Verrappa Dinesh'),
       signatory_1_title: document.getElementById('tplSig1Title')?.value?.trim() || 'Faculty Coordinator',
       signatory_1_dept: document.getElementById('tplSig1Org')?.value?.trim() || 'CSBS, RIT',
       signatory_1_org: document.getElementById('tplSig1Org')?.value?.trim() || 'CSBS, RIT',
       signatory_1_sig: customUploadedSignatures[1] || undefined,
-      signatory_2_name: document.getElementById('tplSig2Name')?.value?.trim() || 'Mrs. B.Yazhini',
+      signatory_2_name: document.getElementById('tplSig2Name')?.value?.trim() || (isActiveEvent1 ? 'Mrs. M. Rekha' : 'Mrs. B.Yazhini'),
       signatory_2_title: document.getElementById('tplSig2Title')?.value?.trim() || 'Faculty Coordinator',
       signatory_2_dept: document.getElementById('tplSig2Org')?.value?.trim() || 'CSBS, RIT',
       signatory_2_org: document.getElementById('tplSig2Org')?.value?.trim() || 'CSBS, RIT',
       signatory_2_sig: customUploadedSignatures[2] || undefined,
-      signatory_3_name: document.getElementById('tplSig3Name')?.value?.trim() || 'Ms. Preethi Ram',
+      signatory_3_name: document.getElementById('tplSig3Name')?.value?.trim() || (isActiveEvent1 ? 'Mr. M. Rama Krishnan' : 'Ms. Preethi Ram'),
       signatory_3_title: document.getElementById('tplSig3Title')?.value?.trim() || 'Faculty Coordinator',
       signatory_3_dept: document.getElementById('tplSig3Org')?.value?.trim() || 'CSBS, RIT',
       signatory_3_org: document.getElementById('tplSig3Org')?.value?.trim() || 'CSBS, RIT',
@@ -1350,8 +1393,8 @@ async function proceedWithBatchGeneration() {
       signatory_6_org: document.getElementById('tplSig6Org')?.value?.trim() || 'RIT',
       signatory_6_sig: customUploadedSignatures[6] || undefined,
       allow_duplicates: Boolean(certGenState.allowDuplicates || allowDup),
-      event_number: certGenState.selectedEventNumber || "02",
-      programme_id: certGenState.selectedProgrammeId || "prog_02_fdp_superintelligent",
+      event_number: activeEventNum,
+      programme_id: certGenState.selectedProgrammeId || (isActiveEvent1 ? 'prog_01_sttp_blockchain' : 'prog_02_fdp_superintelligent'),
       records: eligibleRecords.map(r => ({
         student_name: r.student_name || r.participant_name || '',
         participant_name: r.participant_name || r.student_name || '',
@@ -1436,15 +1479,45 @@ async function generateSingleCertificatePdfDoc(cert) {
     throw new Error('PDF generator library not loaded.');
   }
 
-  // 1. Prepare Certificate Data with Template Fallbacks (Prioritize certificate's own event number)
-  const certEventNumber = cert.event_number || (cert.certificate_number && cert.certificate_number.match(/RITCB\s+(\d{2})/i)?.[1]) || certGenState.selectedEventNumber || '02';
-  const selectedProg = (certGenState.programmes || []).find(p => String(p.event_number).padStart(2, '0') === String(certEventNumber).padStart(2, '0')) ||
-                       (certGenState.programmes || []).find(p => p.id === certGenState.selectedProgrammeId || p.event_number === certGenState.selectedEventNumber);
+  // 1. Prepare Certificate Data with Event-Scoped Fallbacks (Prioritize certificate's own event number)
+  const certIdStr = String(cert.certificate_number || cert.certificate_id || '');
+  const idNumMatch = certIdStr.match(/RITCB\s*(\d{2})/i);
+  const rawEvName = String(cert.event_name || '').toLowerCase();
+  const inferredEventNum = (cert.programme_id === 'prog_01_sttp_blockchain' || (rawEvName.includes('emerging blockchain') && !rawEvName.includes('superintelligent')))
+    ? '01'
+    : (cert.programme_id === 'prog_02_fdp_superintelligent' || rawEvName.includes('superintelligent') || rawEvName.includes('faculty development'))
+      ? '02'
+      : null;
+  const certEventNumber = cert.event_number || (idNumMatch && idNumMatch[1]) || inferredEventNum || certGenState.selectedEventNumber || '02';
+  const normEventNum = String(certEventNumber).padStart(2, '0').slice(-2);
+  const isEvent1 = normEventNum === '01';
+  const matchesActiveFormEvent = String(certGenState.selectedEventNumber || '').padStart(2, '0').slice(-2) === normEventNum;
+
+  const selectedProg = (certGenState.programmes || []).find(p => String(p.event_number).padStart(2, '0') === normEventNum) ||
+                       (matchesActiveFormEvent ? (certGenState.programmes || []).find(p => p.id === certGenState.selectedProgrammeId || p.event_number === certGenState.selectedEventNumber) : null);
   const participantName = cert.participant_name || cert.student_name || 'Participant';
-  const defaultEventNumber = certEventNumber;
+  const defaultEventNumber = normEventNum;
   const defaultInstName = selectedProg?.institution_name || 'Ramco Institute of Technology, Rajapalayam';
   const participantCollege = cert.participant_college || cert.college_name || (cert.institution && !cert.institution.toLowerCase().includes('ramco') ? cert.institution : '');
+
+  const formOrFallback = (ids, fallback) => {
+    if (matchesActiveFormEvent && typeof getFormParam === 'function') {
+      return getFormParam(ids, fallback);
+    }
+    return fallback;
+  };
+  const sigInputOrFallback = (elId, fallback) => {
+    if (matchesActiveFormEvent) {
+      const val = document.getElementById(elId)?.value?.trim();
+      if (val) return val;
+    }
+    return fallback;
+  };
+
   const certFullData = {
+    event_number: normEventNum,
+    programme_id: cert.programme_id || selectedProg?.id || (isEvent1 ? 'prog_01_sttp_blockchain' : 'prog_02_fdp_superintelligent'),
+    association: cert.association !== undefined ? cert.association : (selectedProg?.association || (isEvent1 ? '' : 'ISTE Student Chapter')),
     participant_name: participantName,
     student_name: participantName,
     participant_type: cert.participant_type || 'Student',
@@ -1453,37 +1526,37 @@ async function generateSingleCertificatePdfDoc(cert) {
     institution: defaultInstName,
     organizing_institution: defaultInstName,
     certificate_number: cert.certificate_number || cert.certificate_id || `RITCB ${defaultEventNumber} 0001`,
-    certificate_title: cert.certificate_title || (typeof getFormParam === 'function' ? getFormParam(['tplCertTitle'], 'CERTIFICATE OF PARTICIPATION') : (document.getElementById('tplCertTitle')?.value?.trim() || 'CERTIFICATE OF PARTICIPATION')),
-    programme_title: cert.programme_title || (typeof getFormParam === 'function' ? getFormParam(['tplProgrammeTitle', 'tplProgTitle'], selectedProg?.programme_title || 'Two-Week International Industry-Oriented Faculty Development Programme') : (document.getElementById('tplProgrammeTitle')?.value?.trim() || document.getElementById('tplProgTitle')?.value?.trim() || 'Two-Week International Industry-Oriented Faculty Development Programme')),
-    event_name: cert.event_name || (typeof getFormParam === 'function' ? getFormParam(['tplEventTopic', 'tplEventName'], selectedProg?.programme_topic || 'Engineering Superintelligent Systems for Sustainable Digital Transformation') : (document.getElementById('tplEventTopic')?.value?.trim() || document.getElementById('tplEventName')?.value?.trim() || 'Engineering Superintelligent Systems for Sustainable Digital Transformation')),
-    department: cert.department || (typeof getFormParam === 'function' ? getFormParam(['tplDeptName', 'tplOrgDept'], selectedProg?.organizing_department || 'Department of Computer Science and Business Systems (CSBS)') : (document.getElementById('tplDeptName')?.value?.trim() || document.getElementById('tplOrgDept')?.value?.trim() || 'Department of Computer Science and Business Systems (CSBS)')),
-    programme_dates: cert.programme_dates || (typeof getFormParam === 'function' ? getFormParam(['tplProgrammeDates', 'tplProgDates'], (selectedProg?.start_date && selectedProg?.end_date) ? `${selectedProg.start_date} to ${selectedProg.end_date}` : 'October 26, 2026, to November 07, 2026') : (document.getElementById('tplProgrammeDates')?.value?.trim() || document.getElementById('tplProgDates')?.value?.trim() || 'October 26, 2026, to November 07, 2026')),
-    certificate_wording: cert.certificate_wording || (typeof getFormParam === 'function' ? getFormParam(['tplCertWording'], selectedProg?.certificate_content || '') : ''),
-    signatory_count: cert.signatory_count || parseInt(document.getElementById('tplSigCount')?.value || '6', 10),
-    signatory_1_name: cert.signatory_1_name || document.getElementById('tplSig1Name')?.value?.trim() || 'Dr. S.Erana Verrappa Dinesh',
-    signatory_1_title: cert.signatory_1_title || document.getElementById('tplSig1Title')?.value?.trim() || 'Faculty Coordinator',
-    signatory_1_dept: cert.signatory_1_dept || cert.signatory_1_org || document.getElementById('tplSig1Org')?.value?.trim() || 'CSBS, RIT',
-    signatory_1_sig: customUploadedSignatures[1] || cert.signatory_1_sig || undefined,
-    signatory_2_name: cert.signatory_2_name || document.getElementById('tplSig2Name')?.value?.trim() || 'Mrs. B.Yazhini',
-    signatory_2_title: cert.signatory_2_title || document.getElementById('tplSig2Title')?.value?.trim() || 'Faculty Coordinator',
-    signatory_2_dept: cert.signatory_2_dept || cert.signatory_2_org || document.getElementById('tplSig2Org')?.value?.trim() || 'CSBS, RIT',
-    signatory_2_sig: customUploadedSignatures[2] || cert.signatory_2_sig || undefined,
-    signatory_3_name: cert.signatory_3_name || document.getElementById('tplSig3Name')?.value?.trim() || 'Ms. Preethi Ram',
-    signatory_3_title: cert.signatory_3_title || document.getElementById('tplSig3Title')?.value?.trim() || 'Faculty Coordinator',
-    signatory_3_dept: cert.signatory_3_dept || cert.signatory_3_org || document.getElementById('tplSig3Org')?.value?.trim() || 'CSBS, RIT',
-    signatory_3_sig: customUploadedSignatures[3] || cert.signatory_3_sig || undefined,
-    signatory_4_name: cert.signatory_4_name || document.getElementById('tplSig4Name')?.value?.trim() || 'Dr. D. Kesavaraja',
-    signatory_4_title: cert.signatory_4_title || document.getElementById('tplSig4Title')?.value?.trim() || 'Convenor',
-    signatory_4_dept: cert.signatory_4_dept || cert.signatory_4_org || document.getElementById('tplSig4Org')?.value?.trim() || 'CSBS, RIT',
-    signatory_4_sig: customUploadedSignatures[4] || cert.signatory_4_sig || undefined,
-    signatory_5_name: cert.signatory_5_name || document.getElementById('tplSig5Name')?.value?.trim() || 'Dr. S. Rajakarunakaran',
-    signatory_5_title: cert.signatory_5_title || document.getElementById('tplSig5Title')?.value?.trim() || 'Patron',
-    signatory_5_dept: cert.signatory_5_dept || cert.signatory_5_org || document.getElementById('tplSig5Org')?.value?.trim() || 'RIT',
-    signatory_5_sig: customUploadedSignatures[5] || cert.signatory_5_sig || undefined,
-    signatory_6_name: cert.signatory_6_name || document.getElementById('tplSig6Name')?.value?.trim() || 'Dr. L. Ganesan',
-    signatory_6_title: cert.signatory_6_title || document.getElementById('tplSig6Title')?.value?.trim() || 'Chief Patron',
-    signatory_6_dept: cert.signatory_6_dept || cert.signatory_6_org || document.getElementById('tplSig6Org')?.value?.trim() || 'RIT',
-    signatory_6_sig: customUploadedSignatures[6] || cert.signatory_6_sig || undefined
+    certificate_title: cert.certificate_title || formOrFallback(['tplCertTitle'], 'CERTIFICATE OF PARTICIPATION'),
+    programme_title: cert.programme_title || formOrFallback(['tplProgrammeTitle', 'tplProgTitle'], selectedProg?.programme_title || (isEvent1 ? 'One Week Online Short-Term Training Programme (STTP)' : 'Two-Week International Industry-Oriented Faculty Development Programme')),
+    event_name: cert.event_name || formOrFallback(['tplEventTopic', 'tplEventName'], selectedProg?.programme_topic || (isEvent1 ? 'Emerging Blockchain Technologies' : 'Engineering Superintelligent Systems for Sustainable Digital Transformation')),
+    department: cert.department || formOrFallback(['tplDeptName', 'tplOrgDept'], selectedProg?.organizing_department || 'Department of Computer Science and Business Systems (CSBS)'),
+    programme_dates: cert.programme_dates || formOrFallback(['tplProgrammeDates', 'tplProgDates'], isEvent1 ? 'October 12, 2026, to October 18, 2026' : ((selectedProg?.start_date && selectedProg?.end_date) ? `${selectedProg.start_date} to ${selectedProg.end_date}` : 'October 26, 2026, to November 07, 2026')),
+    certificate_wording: cert.certificate_wording || (isEvent1 ? '' : formOrFallback(['tplCertWording'], selectedProg?.certificate_content || '')),
+    signatory_count: cert.signatory_count || (matchesActiveFormEvent ? parseInt(document.getElementById('tplSigCount')?.value || '6', 10) : 6),
+    signatory_1_name: cert.signatory_1_name || sigInputOrFallback('tplSig1Name', isEvent1 ? 'Dr. M. Jeya Sundari' : 'Dr. S.Erana Verrappa Dinesh'),
+    signatory_1_title: cert.signatory_1_title || sigInputOrFallback('tplSig1Title', 'Faculty Coordinator'),
+    signatory_1_dept: cert.signatory_1_dept || cert.signatory_1_org || sigInputOrFallback('tplSig1Org', 'CSBS, RIT'),
+    signatory_1_sig: (matchesActiveFormEvent ? customUploadedSignatures[1] : null) || cert.signatory_1_sig || undefined,
+    signatory_2_name: cert.signatory_2_name || sigInputOrFallback('tplSig2Name', isEvent1 ? 'Mrs. M. Rekha' : 'Mrs. B.Yazhini'),
+    signatory_2_title: cert.signatory_2_title || sigInputOrFallback('tplSig2Title', 'Faculty Coordinator'),
+    signatory_2_dept: cert.signatory_2_dept || cert.signatory_2_org || sigInputOrFallback('tplSig2Org', 'CSBS, RIT'),
+    signatory_2_sig: (matchesActiveFormEvent ? customUploadedSignatures[2] : null) || cert.signatory_2_sig || undefined,
+    signatory_3_name: cert.signatory_3_name || sigInputOrFallback('tplSig3Name', isEvent1 ? 'Mr. M. Rama Krishnan' : 'Ms. Preethi Ram'),
+    signatory_3_title: cert.signatory_3_title || sigInputOrFallback('tplSig3Title', 'Faculty Coordinator'),
+    signatory_3_dept: cert.signatory_3_dept || cert.signatory_3_org || sigInputOrFallback('tplSig3Org', 'CSBS, RIT'),
+    signatory_3_sig: (matchesActiveFormEvent ? customUploadedSignatures[3] : null) || cert.signatory_3_sig || undefined,
+    signatory_4_name: cert.signatory_4_name || sigInputOrFallback('tplSig4Name', 'Dr. D. Kesavaraja'),
+    signatory_4_title: cert.signatory_4_title || sigInputOrFallback('tplSig4Title', 'Convenor'),
+    signatory_4_dept: cert.signatory_4_dept || cert.signatory_4_org || sigInputOrFallback('tplSig4Org', 'CSBS, RIT'),
+    signatory_4_sig: (matchesActiveFormEvent ? customUploadedSignatures[4] : null) || cert.signatory_4_sig || undefined,
+    signatory_5_name: cert.signatory_5_name || sigInputOrFallback('tplSig5Name', 'Dr. S. Rajakarunakaran'),
+    signatory_5_title: cert.signatory_5_title || sigInputOrFallback('tplSig5Title', 'Patron'),
+    signatory_5_dept: cert.signatory_5_dept || cert.signatory_5_org || sigInputOrFallback('tplSig5Org', 'RIT'),
+    signatory_5_sig: (matchesActiveFormEvent ? customUploadedSignatures[5] : null) || cert.signatory_5_sig || undefined,
+    signatory_6_name: cert.signatory_6_name || sigInputOrFallback('tplSig6Name', 'Dr. L. Ganesan'),
+    signatory_6_title: cert.signatory_6_title || sigInputOrFallback('tplSig6Title', 'Chief Patron'),
+    signatory_6_dept: cert.signatory_6_dept || cert.signatory_6_org || sigInputOrFallback('tplSig6Org', 'RIT'),
+    signatory_6_sig: (matchesActiveFormEvent ? customUploadedSignatures[6] : null) || cert.signatory_6_sig || undefined
   };
 
   // Generate real data-driven PDF with selectable text & vector styling
